@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+*.local
+*.tsbuildinfo
+
+# Raw source assets (large PSDs, unoptimized source videos, working files)
+/Media/
+/Brief.rtf
+/ConOps Logo Build.ai
+/References/
+/Fonts/
+*.psd
+*.ai
+*.rtf
+
+# OS & editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
