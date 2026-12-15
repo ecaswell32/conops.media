@@ -20,6 +20,14 @@ export const HeroSection: React.FC = () => {
     return false;
   });
   const [splashFade, setSplashFade] = useState(false);
+  const [needsGyroPrompt, setNeedsGyroPrompt] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const devOrient = window.DeviceOrientationEvent as
+      | (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> })
+      | undefined;
+    return typeof devOrient?.requestPermission === 'function';
+  });
+  const gyroTriggerRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (splashDone) return;
@@ -127,26 +135,29 @@ export const HeroSection: React.FC = () => {
         ? (window.DeviceOrientationEvent as IOSDeviceOrientationEvent | undefined)
         : undefined;
 
-    const onFirstTouchForGyro = () => {
-      window.removeEventListener('touchstart', onFirstTouchForGyro);
-      window.removeEventListener('click', onFirstTouchForGyro);
-      if (devOrient?.requestPermission) {
-        devOrient
-          .requestPermission()
-          .then((res) => {
-            if (res === 'granted') attachGyro();
-          })
-          .catch(() => {
-            // Permission denied or unavailable; ignore gracefully
-          });
-      }
+    const onFirstTapForGyro = () => {
+      if (!devOrient?.requestPermission) return;
+      devOrient
+        .requestPermission()
+        .then((res) => {
+          window.removeEventListener('touchend', onFirstTapForGyro);
+          window.removeEventListener('click', onFirstTapForGyro);
+          setNeedsGyroPrompt(false);
+          if (res === 'granted') attachGyro();
+        })
+        .catch(() => {
+          // Keep listener if Safari rejected non-click gesture, hide only if user explicitly dismissed
+        });
     };
+
+    gyroTriggerRef.current = onFirstTapForGyro;
 
     if (devOrient) {
       if (typeof devOrient.requestPermission === 'function') {
-        window.addEventListener('touchstart', onFirstTouchForGyro, { passive: true });
-        window.addEventListener('click', onFirstTouchForGyro, { passive: true });
+        window.addEventListener('touchend', onFirstTapForGyro, { passive: true });
+        window.addEventListener('click', onFirstTapForGyro, { passive: true });
       } else {
+        setNeedsGyroPrompt(false);
         attachGyro();
       }
     }
@@ -158,8 +169,8 @@ export const HeroSection: React.FC = () => {
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseleave', onMouseLeave);
-      window.removeEventListener('touchstart', onFirstTouchForGyro);
-      window.removeEventListener('click', onFirstTouchForGyro);
+      window.removeEventListener('touchend', onFirstTapForGyro);
+      window.removeEventListener('click', onFirstTapForGyro);
       if (gyroAttached) {
         window.removeEventListener('deviceorientation', onDeviceOrientation);
       }
@@ -317,6 +328,31 @@ export const HeroSection: React.FC = () => {
           </span>
           <ChevronDown size={16} color="#cabe9e" />
         </div>
+
+        {/* Subtle iOS motion permission trigger (only shown on iOS when requestPermission is required) */}
+        {needsGyroPrompt && (
+          <button
+            type="button"
+            onClick={() => gyroTriggerRef.current?.()}
+            className="font-mono"
+            style={{
+              position: 'absolute',
+              bottom: '1.25rem',
+              right: '1.25rem',
+              zIndex: 8,
+              padding: '0.4rem 0.7rem',
+              fontSize: '0.62rem',
+              letterSpacing: '0.16em',
+              textTransform: 'uppercase',
+              color: 'var(--accent-tan)',
+              backgroundColor: 'rgba(17, 17, 17, 0.72)',
+              border: '1px solid var(--border-medium)',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            Enable Motion
+          </button>
+        )}
       </div>
 
       {/* Splash Screen Load Animation */}
