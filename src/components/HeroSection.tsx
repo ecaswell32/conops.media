@@ -91,65 +91,6 @@ export const HeroSection: React.FC = () => {
       scheduleFrame();
     };
 
-    // Mobile gyroscope parallax (relative to user's initial resting phone tilt)
-    let baseBeta: number | null = null;
-    let baseGamma: number | null = null;
-    let gyroAttached = false;
-
-    const onDeviceOrientation = (e: DeviceOrientationEvent) => {
-      if (e.gamma === null || e.beta === null) return;
-      if (baseGamma === null || baseBeta === null) {
-        baseGamma = e.gamma;
-        baseBeta = e.beta;
-      }
-      // Gently drift baseline so changing posture re-centers naturally
-      baseGamma += (e.gamma - baseGamma) * 0.005;
-      baseBeta += (e.beta - baseBeta) * 0.005;
-
-      const normX = Math.max(-1, Math.min(1, (e.gamma - baseGamma) / 22));
-      const normY = Math.max(-1, Math.min(1, (e.beta - baseBeta) / 22));
-      targetMouseX = normX;
-      targetMouseY = normY;
-      scheduleFrame();
-    };
-
-    const attachGyro = () => {
-      if (gyroAttached) return;
-      gyroAttached = true;
-      window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
-    };
-
-    type IOSDeviceOrientationEvent = typeof DeviceOrientationEvent & {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
-    };
-    const devOrient =
-      typeof window !== 'undefined'
-        ? (window.DeviceOrientationEvent as IOSDeviceOrientationEvent | undefined)
-        : undefined;
-
-    const onFirstTapForGyro = () => {
-      if (!devOrient?.requestPermission) return;
-      devOrient
-        .requestPermission()
-        .then((res) => {
-          window.removeEventListener('touchend', onFirstTapForGyro);
-          window.removeEventListener('click', onFirstTapForGyro);
-          if (res === 'granted') attachGyro();
-        })
-        .catch(() => {
-          // Keep listener if Safari rejected non-click gesture
-        });
-    };
-
-    if (devOrient) {
-      if (typeof devOrient.requestPermission === 'function') {
-        window.addEventListener('touchend', onFirstTapForGyro, { passive: true });
-        window.addEventListener('click', onFirstTapForGyro, { passive: true });
-      } else {
-        attachGyro();
-      }
-    }
-
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     document.addEventListener('mouseleave', onMouseLeave);
 
@@ -157,11 +98,6 @@ export const HeroSection: React.FC = () => {
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseleave', onMouseLeave);
-      window.removeEventListener('touchend', onFirstTapForGyro);
-      window.removeEventListener('click', onFirstTapForGyro);
-      if (gyroAttached) {
-        window.removeEventListener('deviceorientation', onDeviceOrientation);
-      }
     };
   }, []);
 
